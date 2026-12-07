@@ -6,7 +6,6 @@ import (
 	"os"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -17,7 +16,7 @@ func validateAliasName(name string) error {
 	if !aliasNamePattern.MatchString(name) {
 		return fmt.Errorf("alias name %q must be 1-8 characters of a-z, 0-9, _ or -", name)
 	}
-	if _, err := strconv.Atoi(name); err == nil {
+	if isPlainInteger(name) {
 		return fmt.Errorf("alias name %q can't be only digits", name)
 	}
 	return nil

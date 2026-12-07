@@ -9,7 +9,7 @@ import (
 )
 
 func TestValidateAliasName(t *testing.T) {
-	for _, name := range []string{"poms", "deep_wrk", "a-1", "15min", "15m", "1h"} {
+	for _, name := range []string{"poms", "deep_wrk", "a-1", "-5", "15min", "15m", "1h"} {
 		if err := validateAliasName(name); err != nil {
 			t.Errorf("%q: %v", name, err)
 		}
