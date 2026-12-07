@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type keyValueLine struct {
@@ -34,9 +35,12 @@ type userSettings struct {
 	maxTimers                 int
 	finishSound               string
 	finishNotificationEnabled bool
+	overtimeSoundInterval     time.Duration
 }
 
-func defaultUserSettings() userSettings { return userSettings{5, "Glass", true} }
+func defaultUserSettings() userSettings {
+	return userSettings{maxTimers: 5, finishSound: "Glass", finishNotificationEnabled: true, overtimeSoundInterval: 30 * time.Second}
+}
 
 const userSettingsTemplate = `# tt configuration. Uncomment a line to change it.
 
@@ -48,6 +52,9 @@ const userSettingsTemplate = `# tt configuration. Uncomment a line to change it.
 
 # Show a macOS notification when a timer finishes.
 # finish_notification = true
+
+# Seconds between repeats of the finish sound while a timer is in overtime (0 = play once).
+# overtime_sound_interval = 30
 `
 
 func parseUserSettings(text string, systemSoundExists func(name string) bool) (userSettings, error) {
@@ -75,6 +82,12 @@ func parseUserSettings(text string, systemSoundExists func(name string) bool) (u
 				return settings, fmt.Errorf("line %d: finish_notification must be true or false", line.lineNumber)
 			}
 			settings.finishNotificationEnabled = enabled
+		case "overtime_sound_interval":
+			seconds, convErr := strconv.Atoi(line.value)
+			if convErr != nil || seconds < 0 || seconds > 3600 {
+				return settings, fmt.Errorf("line %d: overtime_sound_interval must be a whole number of seconds from 0 to 3600", line.lineNumber)
+			}
+			settings.overtimeSoundInterval = time.Duration(seconds) * time.Second
 		default:
 			return settings, fmt.Errorf("line %d: unknown setting %q", line.lineNumber, line.key)
 		}

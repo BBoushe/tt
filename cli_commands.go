@@ -247,7 +247,7 @@ func formatTimerTable(timers []timerSnapshot, now time.Time) string {
 	table := tabwriter.NewWriter(&out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(table, "ID\tNAME\tLEFT\tENDS AT")
 	for _, timer := range timers {
-		fmt.Fprintf(table, "%d\t%s\t%s\t%s\n", timer.ID, timer.Name, formatRemainingTime(timer.EndsAt.Sub(now)), timer.EndsAt.Local().Format("15:04"))
+		fmt.Fprintf(table, "%d\t%s\t%s\t%s\n", timer.ID, timer.Name, formatRemainingTime(timer.EndsAt.Sub(now)), formatEndsAt(timer.EndsAt, now))
 	}
 	table.Flush()
 	return out.String()

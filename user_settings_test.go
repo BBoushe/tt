@@ -30,8 +30,9 @@ func TestParseUserSettingsTemplateGivesDefaults(t *testing.T) {
 }
 
 func TestParseUserSettingsOverrides(t *testing.T) {
-	got, err := parseUserSettings("max_timers = 2\nfinish_sound = none\nfinish_notification = false", alwaysTrue)
-	if err != nil || got != (userSettings{2, "none", false}) {
+	got, err := parseUserSettings("max_timers = 2\nfinish_sound = none\nfinish_notification = false\novertime_sound_interval = 0", alwaysTrue)
+	want := userSettings{maxTimers: 2, finishSound: "none", finishNotificationEnabled: false, overtimeSoundInterval: 0}
+	if err != nil || got != want {
 		t.Fatalf("got %v, %v", got, err)
 	}
 }
@@ -40,6 +41,7 @@ func TestParseUserSettingsRejects(t *testing.T) {
 	for _, text := range []string{
 		"unknown = 1", "max_timers = 0", "max_timers = x",
 		"finish_notification = maybe", "finish_sound = ../evil", "finish_sound = Nope",
+		"overtime_sound_interval = -1", "overtime_sound_interval = 3601", "overtime_sound_interval = x",
 	} {
 		_, err := parseUserSettings("# c\n"+text, func(name string) bool { return name != "Nope" })
 		if err == nil || !strings.Contains(err.Error(), "line 2") {

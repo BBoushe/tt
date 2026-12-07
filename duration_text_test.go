@@ -82,8 +82,11 @@ func TestFormatRemainingTime(t *testing.T) {
 		999 * time.Millisecond:                                 "00:01",
 		59*time.Minute + 59*time.Second + 500*time.Millisecond: "1:00:00",
 		time.Hour + 2*time.Minute + 3*time.Second:              "1:02:03",
-		10 * time.Hour:   "10:00:00",
-		-2 * time.Second: "00:00",
+		10 * time.Hour:          "10:00:00",
+		-2 * time.Second:        "−00:02",
+		-200 * time.Millisecond: "−00:01",
+		-time.Hour:              "−1:00:00",
+		0:                       "00:00",
 	}
 	for input, want := range cases {
 		if got := formatRemainingTime(input); got != want {
@@ -103,6 +106,21 @@ func TestFormatDurationShort(t *testing.T) {
 	for input, want := range cases {
 		if got := formatDurationShort(input); got != want {
 			t.Errorf("formatDurationShort(%v) = %q; want %q", input, got, want)
+		}
+	}
+}
+
+func TestFormatEndsAt(t *testing.T) {
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local) // a Monday
+	cases := map[time.Duration]string{
+		2 * time.Hour:              "12:00",
+		24 * time.Hour:             "10:00",
+		24*time.Hour + time.Minute: "Tue 10:01",
+		120 * time.Hour:            "Sat 10:00",
+	}
+	for offset, want := range cases {
+		if got := formatEndsAt(now.Add(offset), now); got != want {
+			t.Errorf("formatEndsAt(now+%v) = %q; want %q", offset, got, want)
 		}
 	}
 }
