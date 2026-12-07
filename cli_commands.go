@@ -43,7 +43,7 @@ func runCommandLine(arguments []string, stdout, stderr io.Writer) int {
 	case command == "config" && len(rest) == 0:
 		err = runConfig(stdout, stderr)
 	case command == "doctor" && len(rest) == 0:
-		fmt.Fprintln(stdout, "No crashes recorded") // replaced by Task 9
+		err = runDoctor(stdout)
 	default:
 		fmt.Fprint(stderr, usageText)
 		return 1
