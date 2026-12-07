@@ -20,6 +20,7 @@ type runningTimer struct {
 type startRequest struct {
 	name  string
 	d     time.Duration
+	color menuBarColor
 	reply chan startReply
 }
 
@@ -33,6 +34,12 @@ type stopRequest struct {
 	reply chan error
 }
 
+type setColorRequest struct {
+	id    int
+	color menuBarColor
+	reply chan error
+}
+
 type listRequest struct {
 	reply chan []timerSnapshot
 }
@@ -41,6 +48,7 @@ type listRequest struct {
 type timerOrchestrator struct {
 	startRequests    chan startRequest
 	stopRequests     chan stopRequest
+	setColorRequests chan setColorRequest
 	listRequests     chan listRequest
 	finishedTimerIDs chan int
 	done             chan struct{}
@@ -55,6 +63,7 @@ func newTimerOrchestrator(bar menuBar, loadSettings func() (userSettings, error)
 	return &timerOrchestrator{
 		startRequests:      make(chan startRequest),
 		stopRequests:       make(chan stopRequest),
+		setColorRequests:   make(chan setColorRequest),
 		listRequests:       make(chan listRequest),
 		finishedTimerIDs:   make(chan int),
 		done:               make(chan struct{}),
@@ -108,6 +117,16 @@ func (o *timerOrchestrator) run(ctx context.Context) {
 			if len(timers) == 0 {
 				return
 			}
+		case request := <-o.setColorRequests:
+			timer, ok := timers[request.id]
+			if !ok {
+				request.reply <- fmt.Errorf("No timer with id %d", request.id)
+				continue
+			}
+			timer.snapshot.Color = request.color
+			timers[request.id] = timer
+			o.bar.setTimerColor(request.id, request.color)
+			request.reply <- nil
 		case request := <-o.listRequests:
 			snapshots := make([]timerSnapshot, 0, len(timers))
 			for _, timer := range timers {
@@ -143,10 +162,14 @@ func (o *timerOrchestrator) startTimerGoroutine(ctx context.Context, timers map[
 	if name == "" {
 		name = fmt.Sprintf("t%d", id)
 	}
+	color := request.color
+	if color == automaticMenuBarColor {
+		color = pickFirstUnusedColor(colorsInUse)
+	}
 	snapshot := timerSnapshot{
 		ID:    id,
 		Name:  name,
-		Color: pickFirstUnusedColor(colorsInUse),
+		Color: color,
 		// Round(0) strips the monotonic reading so time the Mac spends asleep counts.
 		EndsAt: time.Now().Add(request.d).Round(0),
 	}
@@ -164,10 +187,10 @@ func (o *timerOrchestrator) startTimerGoroutine(ctx context.Context, timers map[
 	return snapshot, nil
 }
 
-func (o *timerOrchestrator) startTimer(name string, d time.Duration) (timerSnapshot, error) {
+func (o *timerOrchestrator) startTimer(name string, d time.Duration, color menuBarColor) (timerSnapshot, error) {
 	reply := make(chan startReply, 1)
 	select {
-	case o.startRequests <- startRequest{name, d, reply}:
+	case o.startRequests <- startRequest{name, d, color, reply}:
 		result := <-reply
 		return result.snapshot, result.err
 	case <-o.done:
@@ -179,6 +202,16 @@ func (o *timerOrchestrator) stopTimer(id int) error {
 	reply := make(chan error, 1)
 	select {
 	case o.stopRequests <- stopRequest{id, reply}:
+		return <-reply
+	case <-o.done:
+		return errOrchestratorStopped
+	}
+}
+
+func (o *timerOrchestrator) setTimerColor(id int, color menuBarColor) error {
+	reply := make(chan error, 1)
+	select {
+	case o.setColorRequests <- setColorRequest{id, color, reply}:
 		return <-reply
 	case <-o.done:
 		return errOrchestratorStopped

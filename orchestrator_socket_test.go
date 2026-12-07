@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -47,6 +48,14 @@ func TestSocketStartListStop(t *testing.T) {
 	}
 	_, err = sendOrchestratorRequest(socketPath, orchestratorRequest{Kind: "stop", ID: 1})
 	if err == nil || err.Error() != "No timer with id 1" {
+		t.Fatalf("got %v", err)
+	}
+	response, err = sendOrchestratorRequest(socketPath, orchestratorRequest{Kind: "start", Duration: time.Hour, Color: "blue"})
+	if err != nil || response.Timer.Color != blueMenuBarColor {
+		t.Fatalf("got %+v %v", response, err)
+	}
+	_, err = sendOrchestratorRequest(socketPath, orchestratorRequest{Kind: "start", Duration: time.Hour, Color: "nope"})
+	if err == nil || !strings.Contains(err.Error(), `unknown color "nope"`) {
 		t.Fatalf("got %v", err)
 	}
 	_, err = sendOrchestratorRequest(socketPath, orchestratorRequest{Kind: "bogus"})

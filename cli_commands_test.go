@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -90,8 +91,10 @@ func TestFormatTimerTable(t *testing.T) {
 	got := formatTimerTable([]timerSnapshot{
 		{ID: 1, Name: "poms", EndsAt: now.Add(24*time.Minute + 13*time.Second)},
 		{ID: 2, Name: "t2", EndsAt: now.Add(4*time.Minute + 10*time.Second)},
-	}, now)
-	want := "ID  NAME  LEFT   ENDS AT\n1   poms  24:13  10:24\n2   t2    04:10  10:04\n"
+		{ID: 3, Name: "long", EndsAt: now.Add(25 * time.Hour)},
+		{ID: 4, Name: "late", EndsAt: now.Add(-2 * time.Second)},
+	}, now, false)
+	want := "ID  NAME  LEFT      ENDS AT\n1   poms  24:13     10:24\n2   t2    04:10     10:04\n3   long  25:00:00  Fri 11:00\n4   late  −00:02    09:59\n"
 	if got != want {
 		t.Fatalf("got\n%q\nwant\n%q", got, want)
 	}
@@ -117,5 +120,84 @@ func TestRunCommandLineSetsRejectsBadName(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := runCommandLine([]string{"sets", "25m", "Toolong123"}, &stdout, &stderr); code != 1 || stdout.Len() != 0 {
 		t.Fatalf("code %d stdout %q", code, stdout.String())
+	}
+}
+
+func TestFormatTimerTableColored(t *testing.T) {
+	now := time.Date(2026, 1, 1, 10, 0, 0, 0, time.Local)
+	timers := []timerSnapshot{
+		{ID: 1, Name: "poms", Color: tealMenuBarColor, EndsAt: now.Add(24*time.Minute + 13*time.Second)},
+		{ID: 2, Name: "t2", Color: redMenuBarColor, EndsAt: now.Add(-2 * time.Second)},
+	}
+	colored := formatTimerTable(timers, now, true)
+	if !strings.Contains(colored, colorizeForTerminal("poms", tealMenuBarColor)) {
+		t.Fatalf("name not colorized: %q", colored)
+	}
+	stripped := regexp.MustCompile("\x1b\\[[0-9;]*m").ReplaceAllString(colored, "")
+	if want := formatTimerTable(timers, now, false); stripped != want {
+		t.Fatalf("got %q want %q", stripped, want)
+	}
+}
+
+func TestParseMenuBarColorName(t *testing.T) {
+	if color, err := parseMenuBarColorName("teal"); err != nil || color != tealMenuBarColor || color.String() != "teal" {
+		t.Fatal(color, err)
+	}
+	want := `unknown color "TEAL" (colors: orange, blue, green, pink, purple, teal, yellow, red)`
+	if _, err := parseMenuBarColorName("TEAL"); err == nil || err.Error() != want {
+		t.Fatal(err)
+	}
+	if _, err := parseMenuBarColorName(""); err == nil {
+		t.Fatal("expected error")
+	}
+	if automaticMenuBarColor.String() != "automatic" {
+		t.Fatal(automaticMenuBarColor.String())
+	}
+}
+
+func TestFormatColorList(t *testing.T) {
+	if got, want := formatColorList(false), "orange\nblue\ngreen\npink\npurple\nteal\nyellow\nred\n"; got != want {
+		t.Fatalf("got %q", got)
+	}
+	if first, _, _ := strings.Cut(formatColorList(true), "\n"); first != "\x1b[38;2;255;149;0morange\x1b[0m" {
+		t.Fatalf("got %q", first)
+	}
+}
+
+func TestSplitColorFlag(t *testing.T) {
+	for _, c := range []struct {
+		words []string
+		rest  []string
+		color menuBarColor
+	}{
+		{[]string{"25m", "--color=teal"}, []string{"25m"}, tealMenuBarColor},
+		{[]string{"--color=red", "1", "30"}, []string{"1", "30"}, redMenuBarColor},
+		{[]string{"25m"}, []string{"25m"}, automaticMenuBarColor},
+	} {
+		rest, color, err := splitColorFlag(c.words)
+		if err != nil || !reflect.DeepEqual(rest, c.rest) || color != c.color {
+			t.Errorf("%v: got %v %v %v", c.words, rest, color, err)
+		}
+	}
+	for words, want := range map[string]string{
+		"--color=red --color=blue 5m": "--color given more than once",
+		"--color= 5m":                 `unknown color "" (colors:`,
+		"--color=nope 5m":             `unknown color "nope" (colors:`,
+	} {
+		if _, _, err := splitColorFlag(strings.Fields(words)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: got %v", words, err)
+		}
+	}
+}
+
+func TestRunCommandLineStartColorErrors(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	var stdout, stderr bytes.Buffer
+	if code := runCommandLine([]string{"start", "--color=nope", "5m"}, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), `unknown color "nope"`) {
+		t.Fatalf("code %d stderr %q", code, stderr.String())
+	}
+	stderr.Reset()
+	if code := runCommandLine([]string{"start", "--color=red"}, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "usage:") {
+		t.Fatalf("code %d stderr %q", code, stderr.String())
 	}
 }

@@ -28,6 +28,10 @@ func (f *fakeMenuBar) removeTimerItem(id int) {
 	f.record(fmt.Sprintf("remove %d", id))
 }
 
+func (f *fakeMenuBar) setTimerColor(id int, color menuBarColor) {
+	f.record(fmt.Sprintf("color %d %d", id, color))
+}
+
 func (f *fakeMenuBar) recordedCalls() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

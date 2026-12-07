@@ -21,6 +21,7 @@ type orchestratorRequest struct {
 	Name     string        `json:"name,omitempty"`
 	Duration time.Duration `json:"duration,omitempty"`
 	ID       int           `json:"id,omitempty"`
+	Color    string        `json:"color,omitempty"` // empty means automatic
 }
 
 type orchestratorResponse struct {
@@ -57,9 +58,15 @@ func answerOrchestratorRequest(connection net.Conn, orchestrator *timerOrchestra
 		var err error
 		switch request.Kind {
 		case "start":
-			var snapshot timerSnapshot
-			snapshot, err = orchestrator.startTimer(request.Name, request.Duration)
-			response.Timer = &snapshot
+			color := automaticMenuBarColor
+			if request.Color != "" {
+				color, err = parseMenuBarColorName(request.Color)
+			}
+			if err == nil {
+				var snapshot timerSnapshot
+				snapshot, err = orchestrator.startTimer(request.Name, request.Duration, color)
+				response.Timer = &snapshot
+			}
 		case "stop":
 			err = orchestrator.stopTimer(request.ID)
 		case "list":

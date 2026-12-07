@@ -34,6 +34,9 @@ func (appKitMenuBar) showRemainingTime(id int, remainingText string) {
 	C.ttShowRemainingTime(C.int(id), cText)
 }
 
+// Temporary no-op until the AppKit Color submenu lands.
+func (appKitMenuBar) setTimerColor(id int, color menuBarColor) {}
+
 func (appKitMenuBar) removeTimerItem(id int) { C.ttRemoveTimerItem(C.int(id)) }
 
 // runAppKitEventLoop blocks; call it on the main goroutine.

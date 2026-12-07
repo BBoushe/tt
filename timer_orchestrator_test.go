@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"runtime"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -68,7 +69,7 @@ func TestStartTimerAssignsIncrementingIDsNamesAndColors(t *testing.T) {
 	passedNames := []string{"", "poms", ""}
 	wantColors := []menuBarColor{orangeMenuBarColor, blueMenuBarColor, greenMenuBarColor}
 	for i := range passedNames {
-		snapshot, err := o.startTimer(passedNames[i], time.Hour)
+		snapshot, err := o.startTimer(passedNames[i], time.Hour, automaticMenuBarColor)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -92,11 +93,11 @@ func TestStartTimerRefusesPastMaxTimers(t *testing.T) {
 	load := func() (userSettings, error) { s := defaultUserSettings(); s.maxTimers = 2; return s, nil }
 	o, _ := startOrchestrator(t, &fakeMenuBar{}, load, noAlert, testGracePeriod)
 	for range 2 {
-		if _, err := o.startTimer("", time.Hour); err != nil {
+		if _, err := o.startTimer("", time.Hour, automaticMenuBarColor); err != nil {
 			t.Fatal(err)
 		}
 	}
-	_, err := o.startTimer("", time.Hour)
+	_, err := o.startTimer("", time.Hour, automaticMenuBarColor)
 	want := "max_timers (2) reached — stop one with tt stop <id> or raise it with tt config"
 	if err == nil || err.Error() != want {
 		t.Errorf("err = %v, want %q", err, want)
@@ -106,7 +107,7 @@ func TestStartTimerRefusesPastMaxTimers(t *testing.T) {
 func TestStartTimerReturnsSettingsError(t *testing.T) {
 	settingsErr := errors.New("bad settings")
 	o, _ := startOrchestrator(t, &fakeMenuBar{}, func() (userSettings, error) { return userSettings{}, settingsErr }, noAlert, testGracePeriod)
-	if _, err := o.startTimer("", time.Hour); !errors.Is(err, settingsErr) {
+	if _, err := o.startTimer("", time.Hour, automaticMenuBarColor); !errors.Is(err, settingsErr) {
 		t.Errorf("err = %v, want %v", err, settingsErr)
 	}
 }
@@ -118,7 +119,7 @@ func TestGoroutineCountIsBaselinePlusRunningTimers(t *testing.T) {
 	baseline := settledGoroutineCount()
 
 	for range 3 {
-		if _, err := o.startTimer("", time.Hour); err != nil {
+		if _, err := o.startTimer("", time.Hour, automaticMenuBarColor); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -146,7 +147,7 @@ func TestRunExitsWhenLastTimerFinishes(t *testing.T) {
 		alertedName, alertedSettings = name, settings
 	}
 	o, returned := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, alert, testGracePeriod)
-	if _, err := o.startTimer("", 50*time.Millisecond); err != nil {
+	if _, err := o.startTimer("", 50*time.Millisecond, automaticMenuBarColor); err != nil {
 		t.Fatal(err)
 	}
 	waitForReturn(t, returned)
@@ -166,11 +167,11 @@ func TestStopRacingFinishLeavesNoGoroutines(t *testing.T) {
 	o, _ := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, noAlert, testGracePeriod)
 	o.listTimers()
 	baseline := settledGoroutineCount()
-	if _, err := o.startTimer("keepalive", time.Hour); err != nil {
+	if _, err := o.startTimer("keepalive", time.Hour, automaticMenuBarColor); err != nil {
 		t.Fatal(err)
 	}
 	for range 20 {
-		snapshot, err := o.startTimer("", 5*time.Millisecond)
+		snapshot, err := o.startTimer("", 5*time.Millisecond, automaticMenuBarColor)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -183,7 +184,36 @@ func TestStopRacingFinishLeavesNoGoroutines(t *testing.T) {
 func TestMethodsReturnErrOrchestratorStoppedAfterRun(t *testing.T) {
 	o, returned := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, noAlert, time.Millisecond)
 	waitForReturn(t, returned)
-	if _, err := o.startTimer("", time.Hour); !errors.Is(err, errOrchestratorStopped) {
+	if _, err := o.startTimer("", time.Hour, automaticMenuBarColor); !errors.Is(err, errOrchestratorStopped) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestStartTimerUsesRequestedColor(t *testing.T) {
+	o, _ := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, noAlert, testGracePeriod)
+	first, _ := o.startTimer("", time.Hour, redMenuBarColor)
+	second, _ := o.startTimer("", time.Hour, automaticMenuBarColor)
+	if first.Color != redMenuBarColor || second.Color != orangeMenuBarColor {
+		t.Fatalf("got %v %v", first.Color, second.Color)
+	}
+}
+
+func TestSetTimerColorUpdatesSnapshotAndMenuBar(t *testing.T) {
+	bar := &fakeMenuBar{}
+	o, _ := startOrchestrator(t, bar, defaultSettingsLoader, noAlert, testGracePeriod)
+	if _, err := o.startTimer("", time.Hour, automaticMenuBarColor); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.setTimerColor(1, tealMenuBarColor); err != nil {
+		t.Fatal(err)
+	}
+	if got := o.listTimers()[0].Color; got != tealMenuBarColor {
+		t.Fatalf("got %v", got)
+	}
+	if !slices.Contains(bar.recordedCalls(), "color 1 5") {
+		t.Fatalf("calls %v", bar.recordedCalls())
+	}
+	if err := o.setTimerColor(9, tealMenuBarColor); err == nil || err.Error() != "No timer with id 9" {
+		t.Fatalf("got %v", err)
 	}
 }

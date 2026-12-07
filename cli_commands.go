@@ -11,18 +11,21 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode/utf8"
 )
 
 const usageText = `usage:
-  tt start <duration>        start a timer, e.g. tt start 25 min
-  tt start <alias>           start a timer from a saved alias
-  tt stop <id>               stop one timer
-  tt stop all                stop all timers
-  tt ls                      list running timers
-  tt la                      list saved aliases
-  tt sets <duration> <name>  save a duration alias
-  tt config                  edit ~/.tt/config
-  tt doctor                  show recorded crashes
+  tt start <duration>          start a timer, e.g. tt start 25 min
+  tt start <alias>             start a timer from a saved alias
+  tt start ... --color=<name>  pick a timer color (see tt colors)
+  tt stop <id>                 stop one timer
+  tt stop all                  stop all timers
+  tt ls                        list running timers
+  tt colors                    list timer colors
+  tt la                        list saved aliases
+  tt sets <duration> <name>    save a duration alias
+  tt config                    edit ~/.tt/config
+  tt doctor                    show recorded crashes
 `
 
 func runCommandLine(arguments []string, stdout, stderr io.Writer) int {
@@ -37,6 +40,8 @@ func runCommandLine(arguments []string, stdout, stderr io.Writer) int {
 		err = runStart(rest, stdout)
 	case command == "stop" && len(rest) == 1:
 		err = runStop(rest[0], stdout)
+	case command == "colors" && len(rest) == 0:
+		fmt.Fprint(stdout, formatColorList(writerSupportsColor(stdout)))
 	case command == "ls" && len(rest) == 0:
 		err = runList(stdout)
 	case command == "la" && len(rest) == 0:
@@ -63,6 +68,13 @@ func isOrchestratorGone(err error) bool {
 }
 
 func runStart(words []string, stdout io.Writer) error {
+	words, color, err := splitColorFlag(words)
+	if err != nil {
+		return err
+	}
+	if len(words) == 0 {
+		return errors.New(strings.TrimSuffix(usageText, "\n"))
+	}
 	dir, err := openUserDirectory()
 	if err != nil {
 		return err
@@ -78,10 +90,14 @@ func runStart(words []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	colorRequestName := ""
+	if color != automaticMenuBarColor {
+		colorRequestName = color.String()
+	}
 	if err := ensureOrchestratorRunning(dir); err != nil {
 		return err
 	}
-	response, err := sendOrchestratorRequest(dir.socketPath(), orchestratorRequest{Kind: "start", Name: aliasName, Duration: duration})
+	response, err := sendOrchestratorRequest(dir.socketPath(), orchestratorRequest{Kind: "start", Name: aliasName, Duration: duration, Color: colorRequestName})
 	if err != nil {
 		return err
 	}
@@ -127,7 +143,7 @@ func runList(stdout io.Writer) error {
 		fmt.Fprintln(stdout, "No timers running")
 		return nil
 	}
-	fmt.Fprint(stdout, formatTimerTable(response.Timers, time.Now()))
+	fmt.Fprint(stdout, formatTimerTable(response.Timers, time.Now(), writerSupportsColor(stdout)))
 	return nil
 }
 
@@ -242,13 +258,50 @@ func unknownAliasError(name string, aliases map[string]time.Duration) error {
 	return fmt.Errorf("unknown alias %q (saved: %s)", name, list)
 }
 
-func formatTimerTable(timers []timerSnapshot, now time.Time) string {
-	var out strings.Builder
-	table := tabwriter.NewWriter(&out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "ID\tNAME\tLEFT\tENDS AT")
-	for _, timer := range timers {
-		fmt.Fprintf(table, "%d\t%s\t%s\t%s\n", timer.ID, timer.Name, formatRemainingTime(timer.EndsAt.Sub(now)), formatEndsAt(timer.EndsAt, now))
+func splitColorFlag(words []string) (remainingWords []string, color menuBarColor, err error) {
+	color = automaticMenuBarColor
+	seen := false
+	for _, word := range words {
+		value, isFlag := strings.CutPrefix(word, "--color=")
+		if !isFlag {
+			remainingWords = append(remainingWords, word)
+			continue
+		}
+		if seen {
+			return nil, 0, errors.New("--color given more than once")
+		}
+		seen = true
+		if color, err = parseMenuBarColorName(value); err != nil {
+			return nil, 0, err
+		}
 	}
-	table.Flush()
+	return remainingWords, color, nil
+}
+
+func formatTimerTable(timers []timerSnapshot, now time.Time, useColor bool) string {
+	rows := [][]string{{"ID", "NAME", "LEFT", "ENDS AT"}}
+	for _, timer := range timers {
+		rows = append(rows, []string{strconv.Itoa(timer.ID), timer.Name, formatRemainingTime(timer.EndsAt.Sub(now)), formatEndsAt(timer.EndsAt, now)})
+	}
+	var widths [3]int
+	for _, row := range rows {
+		for column := range widths {
+			widths[column] = max(widths[column], utf8.RuneCountInString(row[column]))
+		}
+	}
+	var out strings.Builder
+	for rowIndex, row := range rows {
+		for column, cell := range row {
+			text := cell
+			if useColor && column == 1 && rowIndex > 0 {
+				text = colorizeForTerminal(cell, timers[rowIndex-1].Color)
+			}
+			out.WriteString(text)
+			if column < len(widths) {
+				out.WriteString(strings.Repeat(" ", widths[column]-utf8.RuneCountInString(cell)+2))
+			}
+		}
+		out.WriteString("\n")
+	}
 	return out.String()
 }

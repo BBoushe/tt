@@ -1,5 +1,10 @@
 package main
 
+import (
+	"fmt"
+	"strings"
+)
+
 type menuBarColor int
 
 const (
@@ -14,6 +19,27 @@ const (
 )
 
 const menuBarColorCount = 8
+
+// automaticMenuBarColor asks the orchestrator to pick the first unused color.
+const automaticMenuBarColor menuBarColor = -1
+
+var menuBarColorNames = [menuBarColorCount]string{"orange", "blue", "green", "pink", "purple", "teal", "yellow", "red"}
+
+func (color menuBarColor) String() string {
+	if color < 0 || color >= menuBarColorCount {
+		return "automatic"
+	}
+	return menuBarColorNames[color]
+}
+
+func parseMenuBarColorName(name string) (menuBarColor, error) {
+	for color, candidate := range menuBarColorNames {
+		if candidate == name {
+			return menuBarColor(color), nil
+		}
+	}
+	return 0, fmt.Errorf("unknown color %q (colors: %s)", name, strings.Join(menuBarColorNames[:], ", "))
+}
 
 func pickFirstUnusedColor(colorsInUse []menuBarColor) menuBarColor {
 	inUse := map[menuBarColor]bool{}
@@ -32,7 +58,11 @@ type menuBar interface {
 	addTimerItem(id int, name string, color menuBarColor)
 	showRemainingTime(id int, remainingText string)
 	removeTimerItem(id int)
+	setTimerColor(id int, color menuBarColor)
 }
 
 // stopTimerFromMenuBar is set by the orchestrator; the AppKit code calls it when the user clicks "Stop".
 var stopTimerFromMenuBar func(id int)
+
+// changeTimerColorFromMenuBar is set by the orchestrator; the AppKit Color submenu calls it.
+var changeTimerColorFromMenuBar func(id int, color menuBarColor)
