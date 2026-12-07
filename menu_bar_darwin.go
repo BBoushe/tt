@@ -9,6 +9,10 @@ void ttRunEventLoop(void);
 void ttAddTimerItem(int timerID, const char *name, int colorIndex);
 void ttShowRemainingTime(int timerID, const char *remainingText);
 void ttRemoveTimerItem(int timerID);
+void ttShowOvertime(int timerID, const char *overtimeText);
+void ttSetTimerColor(int timerID, int colorIndex);
+void ttShowFinishedDialog(int timerID, const char *name);
+void ttPlayFinishSound(int timerID, const char *soundName);
 */
 import "C"
 
@@ -34,13 +38,27 @@ func (appKitMenuBar) showRemainingTime(id int, remainingText string) {
 	C.ttShowRemainingTime(C.int(id), cText)
 }
 
-// Temporary no-op until the AppKit Color submenu lands.
-func (appKitMenuBar) setTimerColor(id int, color menuBarColor) {}
+func (appKitMenuBar) setTimerColor(id int, color menuBarColor) {
+	C.ttSetTimerColor(C.int(id), C.int(color))
+}
 
-// Temporary no-ops until the AppKit overtime UI lands.
-func (appKitMenuBar) showOvertime(id int, overtimeText string) {}
-func (appKitMenuBar) showFinishedDialog(id int, name string)   {}
-func (appKitMenuBar) playFinishSound(id int, soundName string) {}
+func (appKitMenuBar) showOvertime(id int, overtimeText string) {
+	cText := C.CString(overtimeText)
+	defer C.free(unsafe.Pointer(cText))
+	C.ttShowOvertime(C.int(id), cText)
+}
+
+func (appKitMenuBar) showFinishedDialog(id int, name string) {
+	cName := C.CString(name)
+	defer C.free(unsafe.Pointer(cName))
+	C.ttShowFinishedDialog(C.int(id), cName)
+}
+
+func (appKitMenuBar) playFinishSound(id int, soundName string) {
+	cName := C.CString(soundName)
+	defer C.free(unsafe.Pointer(cName))
+	C.ttPlayFinishSound(C.int(id), cName)
+}
 
 func (appKitMenuBar) removeTimerItem(id int) { C.ttRemoveTimerItem(C.int(id)) }
 
@@ -52,4 +70,13 @@ func ttMenuBarStopClicked(timerID C.int) {
 	if stopTimerFromMenuBar != nil {
 		stopTimerFromMenuBar(int(timerID))
 	}
+}
+
+//export ttMenuBarColorPicked
+func ttMenuBarColorPicked(timerID C.int, colorIndex C.int) {
+	// An out-of-range color would later panic `tt ls` coloring.
+	if changeTimerColorFromMenuBar == nil || colorIndex < 0 || colorIndex >= menuBarColorCount {
+		return
+	}
+	changeTimerColorFromMenuBar(int(timerID), menuBarColor(colorIndex))
 }
