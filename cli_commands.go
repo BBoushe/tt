@@ -19,6 +19,7 @@ const usageText = `usage:
   tt stop <id>               stop one timer
   tt stop all                stop all timers
   tt ls                      list running timers
+  tt la                      list saved aliases
   tt sets <duration> <name>  save a duration alias
   tt config                  edit ~/.tt/config
   tt doctor                  show recorded crashes
@@ -38,6 +39,8 @@ func runCommandLine(arguments []string, stdout, stderr io.Writer) int {
 		err = runStop(rest[0], stdout)
 	case command == "ls" && len(rest) == 0:
 		err = runList(stdout)
+	case command == "la" && len(rest) == 0:
+		err = runListAliases(stdout)
 	case command == "sets" && len(rest) >= 2:
 		err = runSets(rest, stdout)
 	case command == "config" && len(rest) == 0:
@@ -71,18 +74,18 @@ func runStart(words []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	name, duration, err := resolveStartArguments(words, aliases)
+	aliasName, duration, err := resolveStartArguments(words, aliases)
 	if err != nil {
 		return err
 	}
 	if err := ensureOrchestratorRunning(dir); err != nil {
 		return err
 	}
-	response, err := sendOrchestratorRequest(dir.socketPath(), orchestratorRequest{Kind: "start", Name: name, Duration: duration})
+	response, err := sendOrchestratorRequest(dir.socketPath(), orchestratorRequest{Kind: "start", Name: aliasName, Duration: duration})
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "Timer started with id %d\nMain pid is %d\n", response.Timer.ID, response.OrchestratorPID)
+	fmt.Fprint(stdout, formatStartMessage(aliasName, response.Timer.ID, duration, response.OrchestratorPID))
 	return nil
 }
 
@@ -93,7 +96,9 @@ func runStop(target string, stdout io.Writer) error {
 	}
 	if target == "all" {
 		wasRunning, err := stopOrchestrator(dir)
-		if err == nil && !wasRunning {
+		if err == nil && wasRunning {
+			fmt.Fprintln(stdout, "Stopped all timers")
+		} else if err == nil {
 			fmt.Fprintln(stdout, "No timers running")
 		}
 		return err
@@ -123,6 +128,19 @@ func runList(stdout io.Writer) error {
 		return nil
 	}
 	fmt.Fprint(stdout, formatTimerTable(response.Timers, time.Now()))
+	return nil
+}
+
+func runListAliases(stdout io.Writer) error {
+	dir, err := openUserDirectory()
+	if err != nil {
+		return err
+	}
+	aliases, err := loadTimerAliases(dir.aliasesPath())
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(stdout, formatAliasTable(aliases))
 	return nil
 }
 
@@ -172,19 +190,43 @@ func editorCommandLine(editorEnvironmentValue string) []string {
 	return []string{"nano"}
 }
 
-func resolveStartArguments(words []string, aliases map[string]time.Duration) (name string, d time.Duration, err error) {
+func resolveStartArguments(words []string, aliases map[string]time.Duration) (aliasName string, d time.Duration, err error) {
 	if len(words) == 1 {
-		if _, err := strconv.Atoi(words[0]); err != nil {
-			if d, found := aliases[words[0]]; found {
-				return words[0], d, nil
-			}
-			if _, parseErr := parseTimerDuration(words); parseErr != nil {
-				return "", 0, unknownAliasError(words[0], aliases)
-			}
+		if d, found := aliases[words[0]]; found {
+			return words[0], d, nil
 		}
 	}
 	d, err = parseTimerDuration(words)
+	if err != nil && len(words) == 1 && !errors.Is(err, errDurationNotPositive) && !errors.Is(err, errDurationAboveLimit) {
+		return "", 0, unknownAliasError(words[0], aliases)
+	}
 	return "", d, err
+}
+
+func formatStartMessage(aliasName string, id int, d time.Duration, orchestratorPID int) string {
+	if aliasName != "" {
+		return fmt.Sprintf("Started timer alias %s (%s), id %d\nMain pid is %d\n", aliasName, formatDurationShort(d), id, orchestratorPID)
+	}
+	return fmt.Sprintf("Timer started with id %d (%s)\nMain pid is %d\n", id, formatDurationShort(d), orchestratorPID)
+}
+
+func formatAliasTable(aliases map[string]time.Duration) string {
+	if len(aliases) == 0 {
+		return "No aliases saved\n"
+	}
+	names := make([]string, 0, len(aliases))
+	for name := range aliases {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	var out strings.Builder
+	table := tabwriter.NewWriter(&out, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(table, "NAME\tDURATION")
+	for _, name := range names {
+		fmt.Fprintf(table, "%s\t%s\n", name, formatDurationShort(aliases[name]))
+	}
+	table.Flush()
+	return out.String()
 }
 
 func unknownAliasError(name string, aliases map[string]time.Duration) error {

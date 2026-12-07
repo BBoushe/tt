@@ -9,15 +9,22 @@ import (
 )
 
 func TestValidateAliasName(t *testing.T) {
-	for _, name := range []string{"poms", "deep_wrk", "a-1"} {
+	for _, name := range []string{"poms", "deep_wrk", "a-1", "15min", "15m", "1h"} {
 		if err := validateAliasName(name); err != nil {
 			t.Errorf("%q: %v", name, err)
 		}
 	}
-	for _, name := range []string{"", "toolongname", "Poms", "25", "5m", "po ms"} {
+	for _, name := range []string{"", "toolongname", "Poms", "po ms"} {
 		if validateAliasName(name) == nil {
 			t.Errorf("%q accepted", name)
 		}
+	}
+}
+
+func TestValidateAliasNameRejectsOnlyDigits(t *testing.T) {
+	err := validateAliasName("25")
+	if err == nil || err.Error() != `alias name "25" can't be only digits` {
+		t.Fatal(err)
 	}
 }
 
