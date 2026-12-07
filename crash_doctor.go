@@ -44,7 +44,8 @@ func summarizeCrashLog(logText string, maximumReports int) []crashReport {
 		if current.message == "" {
 			if _, message, isLogged := strings.Cut(line, " ERROR "); isLogged {
 				current.message = message
-			} else if strings.HasPrefix(line, "panic:") || strings.HasPrefix(line, "fatal error:") {
+			} else if strings.HasPrefix(line, "panic:") || strings.HasPrefix(line, "fatal error:") ||
+				strings.HasPrefix(line, "SIG") || strings.Contains(line, "*** Terminating app") {
 				current.message = line
 			}
 		}

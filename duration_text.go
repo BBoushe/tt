@@ -31,6 +31,7 @@ func parseTimerDuration(words []string) (time.Duration, error) {
 }
 
 func formatRemainingTime(remaining time.Duration) string {
+	remaining = max(remaining, 0) // tt ls can list a timer whose alert is still playing
 	totalSeconds := int((remaining + time.Second - 1) / time.Second)
 	hours, minutes, seconds := totalSeconds/3600, totalSeconds/60%60, totalSeconds%60
 	if hours > 0 {
@@ -43,8 +44,6 @@ func formatDurationShort(d time.Duration) string {
 	text := d.String()
 	if trimmed, found := strings.CutSuffix(text, "m0s"); found {
 		text = trimmed + "m"
-	} else if trimmed, found := strings.CutSuffix(text, "h0s"); found {
-		text = trimmed + "h"
 	}
 	if trimmed, found := strings.CutSuffix(text, "h0m"); found {
 		text = trimmed + "h"

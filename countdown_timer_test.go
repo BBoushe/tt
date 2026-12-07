@@ -29,14 +29,12 @@ func TestCountdownTimerFinishesInOrder(t *testing.T) {
 	bar := &fakeMenuBar{}
 	timer := timerSnapshot{ID: 7, Name: "poms", EndsAt: time.Now().Add(1200 * time.Millisecond)}
 	bar.addTimerItem(timer.ID, timer.Name, timer.Color)
-	alertCalls := 0
 	runCountdownTimer(context.Background(), timer, bar,
 		func(name string) {
 			if name != "poms" {
 				t.Errorf("alert name = %q", name)
 			}
 			bar.record("alert")
-			alertCalls++
 		},
 		func(id int) { bar.record("finished") })
 

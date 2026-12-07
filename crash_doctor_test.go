@@ -54,3 +54,11 @@ func TestFormatCrashReports(t *testing.T) {
 		t.Fatalf("got %q\nwant %q", got, want)
 	}
 }
+
+func TestSummarizeCrashLogReportsSignalAndNSException(t *testing.T) {
+	log := "=== orchestrator 600 started t1\nSIGABRT: abort\nPC=0x1 m=0\n=== orchestrator 700 started t2\n*** Terminating app due to uncaught exception 'X'\n"
+	got := summarizeCrashLog(log, 5)
+	if len(got) != 2 || got[0].message != "SIGABRT: abort" || got[1].message != "*** Terminating app due to uncaught exception 'X'" {
+		t.Fatalf("got %#v", got)
+	}
+}

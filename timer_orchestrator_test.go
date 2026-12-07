@@ -27,6 +27,20 @@ func startOrchestrator(t *testing.T, bar menuBar, load func() (userSettings, err
 	return o, returned
 }
 
+// settledGoroutineCount waits for goroutines from earlier tests to exit.
+func settledGoroutineCount() int {
+	count, equalSamples := runtime.NumGoroutine(), 1
+	for equalSamples < 5 {
+		time.Sleep(10 * time.Millisecond)
+		if next := runtime.NumGoroutine(); next == count {
+			equalSamples++
+		} else {
+			count, equalSamples = next, 1
+		}
+	}
+	return count
+}
+
 func waitForGoroutineCount(t *testing.T, want int) {
 	t.Helper()
 	deadline := time.Now().Add(time.Second)
@@ -98,12 +112,10 @@ func TestStartTimerReturnsSettingsError(t *testing.T) {
 }
 
 func TestGoroutineCountIsBaselinePlusRunningTimers(t *testing.T) {
-	o := newTimerOrchestrator(&fakeMenuBar{}, defaultSettingsLoader, noAlert, testGracePeriod)
-	returned := make(chan struct{})
-	go func() { o.run(context.Background()); close(returned) }()
+	o, returned := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, noAlert, testGracePeriod)
 	// Wait until run is scheduled so the baseline includes it.
 	o.listTimers()
-	baseline := runtime.NumGoroutine()
+	baseline := settledGoroutineCount()
 
 	for range 3 {
 		if _, err := o.startTimer("", time.Hour); err != nil {
@@ -153,7 +165,7 @@ func TestRunExitsAfterStartupGraceWithoutTimers(t *testing.T) {
 func TestStopRacingFinishLeavesNoGoroutines(t *testing.T) {
 	o, _ := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, noAlert, testGracePeriod)
 	o.listTimers()
-	baseline := runtime.NumGoroutine()
+	baseline := settledGoroutineCount()
 	if _, err := o.startTimer("keepalive", time.Hour); err != nil {
 		t.Fatal(err)
 	}

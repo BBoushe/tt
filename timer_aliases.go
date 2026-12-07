@@ -67,5 +67,10 @@ func saveTimerAlias(path, name string, d time.Duration) (replacedExisting bool, 
 	for _, aliasName := range names {
 		fmt.Fprintf(&out, "%s = %s\n", aliasName, formatDurationShort(aliases[aliasName]))
 	}
-	return replacedExisting, os.WriteFile(path, []byte(out.String()), 0o600)
+	// rename is atomic so a failed write never truncates saved aliases
+	temporaryPath := path + ".tmp"
+	if err := os.WriteFile(temporaryPath, []byte(out.String()), 0o600); err != nil {
+		return replacedExisting, err
+	}
+	return replacedExisting, os.Rename(temporaryPath, path)
 }

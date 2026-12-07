@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -30,6 +31,8 @@ type orchestratorResponse struct {
 }
 
 func serveOrchestratorRequests(listener net.Listener, orchestrator *timerOrchestrator) {
+	var answering sync.WaitGroup
+	defer answering.Wait() // let in-flight replies (e.g. the stop that ended the last timer) reach the CLI before exit
 	for {
 		connection, err := listener.Accept()
 		if errors.Is(err, net.ErrClosed) {
@@ -39,7 +42,7 @@ func serveOrchestratorRequests(listener net.Listener, orchestrator *timerOrchest
 			log.Printf("accept failed: %v", err)
 			continue
 		}
-		go answerOrchestratorRequest(connection, orchestrator)
+		answering.Go(func() { answerOrchestratorRequest(connection, orchestrator) })
 	}
 }
 

@@ -58,7 +58,7 @@ func readRunningOrchestratorPID(lockPath string) (pid int, running bool) {
 		return 0, false
 	}
 	pid, err = strconv.Atoi(strings.TrimSpace(string(text)))
-	return pid, err == nil
+	return pid, err == nil && pid > 0
 }
 
 func ensureOrchestratorRunning(dir userDirectory) error {
@@ -80,6 +80,7 @@ func ensureOrchestratorRunning(dir userDirectory) error {
 	defer crashLog.Close()
 	command := exec.Command(executablePath, "_orchestrator")
 	command.Stdout, command.Stderr = crashLog, crashLog
+	command.Dir = dir.rootPath
 	command.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := command.Start(); err != nil {
 		return err
@@ -98,7 +99,7 @@ func stopOrchestrator(dir userDirectory) (wasRunning bool, err error) {
 	if !running {
 		return false, nil
 	}
-	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
+	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
 		return true, err
 	}
 	for deadline := time.Now().Add(orchestratorWaitLimit); time.Now().Before(deadline); time.Sleep(orchestratorPollInterval) {
@@ -141,11 +142,13 @@ func runOrchestratorProcess(dir userDirectory, bar menuBar, runMenuBarEventLoop 
 	defer stopSignals()
 	orchestrator := newTimerOrchestrator(bar, func() (userSettings, error) { return loadUserSettings(dir.configPath()) }, playFinishAlert, defaultStartupGracePeriod)
 	stopTimerFromMenuBar = func(id int) { go orchestrator.stopTimer(id) }
-	go serveOrchestratorRequests(listener, orchestrator)
+	served := make(chan struct{})
+	go func() { serveOrchestratorRequests(listener, orchestrator); close(served) }()
 	go func() {
 		orchestrator.run(ctx)
 		listener.Close()
 		os.Remove(dir.socketPath())
+		<-served
 		os.Exit(0)
 	}()
 	runMenuBarEventLoop()

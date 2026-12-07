@@ -42,7 +42,8 @@ func TestFormatRemainingTime(t *testing.T) {
 		999 * time.Millisecond:                                 "00:01",
 		59*time.Minute + 59*time.Second + 500*time.Millisecond: "1:00:00",
 		time.Hour + 2*time.Minute + 3*time.Second:              "1:02:03",
-		10 * time.Hour: "10:00:00",
+		10 * time.Hour:   "10:00:00",
+		-2 * time.Second: "00:00",
 	}
 	for input, want := range cases {
 		if got := formatRemainingTime(input); got != want {
