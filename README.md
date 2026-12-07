@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/menubar.png" width="720" alt="Three tt timers in the macOS menu bar, each with a colored dot, a name and a countdown">
+  <img src="assets/menubar.gif" width="420" alt="Four tt timers in the macOS menu bar, each a colored name and a countdown; break runs out and turns red, counting up">
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@
 ## Why tt
 
 - **One command, no app to open.** `tt start 25` and you're counting down.
-- **Lives in the menu bar.** Every timer gets its own item: a colored dot, a short name and the time left.
+- **Lives in the menu bar.** Every timer gets its own item: a short colored name and the time left.
 - **Several at once.** Tea, a deploy and a focus block can all run side by side.
 - **Hard to miss.** When a timer ends it stays in the menu bar counting up in red, plays a sound every 30 seconds and shows a small dialog until you dismiss it.
 - **Remembers your favorites.** Save `poms` as 25 minutes once, then `tt start poms` forever.
@@ -101,11 +101,11 @@ Aliases are checked before durations, so you can name one `15min` if you like. N
 
 ### Colors
 
-<img align="right" src="assets/colors.png" width="300" alt="tt colors listing orange, blue, green, pink, purple, teal, yellow and red, each in its own color">
+<img align="right" src="assets/color-menu.png" width="290" alt="A timer's menu open in the menu bar, with the Color submenu listing all eight colors and Green checked">
 
 Each new timer takes the first color no other timer is using, in this order: orange, blue, green, pink, purple, teal, yellow, red. These are Apple's system colors, so they adapt to light and dark mode.
 
-Choose one with `--color=<name>`, or change it later from the timer's menu: click the timer in the menu bar, then **Color ▸**.
+Choose one with `--color=<name>` (`tt colors` lists them), or change it later from the timer's menu: click the timer in the menu bar, then **Color ▸**.
 
 `tt ls` colors the names to match when it prints to a terminal. Set `NO_COLOR` to turn that off.
 
@@ -113,7 +113,7 @@ Choose one with `--color=<name>`, or change it later from the timer's menu: clic
 
 ### When a timer finishes
 
-<img align="right" src="assets/overtime.png" width="300" alt="A finished timer counting up in red in the menu bar, with a small dialog saying it finished">
+<img align="right" src="assets/finished-dialog.png" width="326" alt="A small dark dialog titled tt saying break finished, with an OK button">
 
 A finished timer doesn't just disappear:
 
@@ -123,6 +123,8 @@ A finished timer doesn't just disappear:
 4. The sound repeats every 30 seconds until you click **OK**, **Dismiss**, or run `tt stop <id>`.
 
 <br clear="right">
+
+<p align="center"><img src="assets/overtime-menubar.png" width="385" alt="The finished break timer shown in red as −00:34 next to timers still counting down"></p>
 
 ## Configuration
 
@@ -185,10 +187,10 @@ go vet ./...
 go test -race ./...
 ```
 
-The GIFs and the colors screenshot are recorded with [VHS](https://github.com/charmbracelet/vhs). The tapes run in a throwaway `HOME`, so they never touch your own `~/.tt`:
+The terminal GIFs are recorded with [VHS](https://github.com/charmbracelet/vhs). The tapes run in a throwaway `HOME`, so they never touch your own `~/.tt`:
 
 ```sh
-cd assets/tapes && vhs demo.tape && vhs aliases.tape && vhs colors.tape
+cd assets/tapes && vhs demo.tape && vhs aliases.tape
 ```
 
 Design notes from the build are in [`docs/design`](docs/design).

@@ -12,9 +12,9 @@
   <rect width="1280" height="640" fill="url(#page)"/>
   <rect x="0" y="0" width="1280" height="44" fill="#2A2A2D" opacity="0.85"/>
   <g font-size="19" fill="#F2F2F7">
-    <text x="760" y="29"><tspan fill="#FF9500">●</tspan> focus <tspan class="digits">24:12</tspan></text>
-    <text x="918" y="29"><tspan fill="#007AFF">●</tspan> deploy <tspan class="digits">1:29:40</tspan></text>
-    <text x="1104" y="29"><tspan fill="#34C759">●</tspan> tea <tspan class="digits" fill="#FF3B30">−00:42</tspan></text>
+    <text x="800" y="29"><tspan fill="#FF9500">focus</tspan> <tspan class="digits">24:12</tspan></text>
+    <text x="940" y="29"><tspan fill="#007AFF">deploy</tspan> <tspan class="digits">1:29:40</tspan></text>
+    <text x="1112" y="29"><tspan fill="#FF3B30">tea</tspan> <tspan class="digits" fill="#FF3B30">−00:42</tspan></text>
   </g>
   <svg x="120" y="196" width="248" height="248" viewBox="0 0 512 512">
   <defs>
