@@ -32,6 +32,18 @@ func (f *fakeMenuBar) setTimerColor(id int, color menuBarColor) {
 	f.record(fmt.Sprintf("color %d %d", id, color))
 }
 
+func (f *fakeMenuBar) showOvertime(id int, overtimeText string) {
+	f.record(fmt.Sprintf("overtime %d %s", id, overtimeText))
+}
+
+func (f *fakeMenuBar) showFinishedDialog(id int, name string) {
+	f.record(fmt.Sprintf("dialog %d %s", id, name))
+}
+
+func (f *fakeMenuBar) playFinishSound(id int, soundName string) {
+	f.record(fmt.Sprintf("sound %d %s", id, soundName))
+}
+
 func (f *fakeMenuBar) recordedCalls() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

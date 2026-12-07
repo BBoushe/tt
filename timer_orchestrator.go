@@ -53,24 +53,24 @@ type timerOrchestrator struct {
 	finishedTimerIDs chan int
 	done             chan struct{}
 
-	bar                menuBar
-	loadSettings       func() (userSettings, error)
-	alertTimerFinished func(timerName string, settings userSettings)
-	startupGracePeriod time.Duration
+	bar                    menuBar
+	loadSettings           func() (userSettings, error)
+	postFinishNotification func(timerName string)
+	startupGracePeriod     time.Duration
 }
 
-func newTimerOrchestrator(bar menuBar, loadSettings func() (userSettings, error), alertTimerFinished func(timerName string, settings userSettings), startupGracePeriod time.Duration) *timerOrchestrator {
+func newTimerOrchestrator(bar menuBar, loadSettings func() (userSettings, error), postFinishNotification func(timerName string), startupGracePeriod time.Duration) *timerOrchestrator {
 	return &timerOrchestrator{
-		startRequests:      make(chan startRequest),
-		stopRequests:       make(chan stopRequest),
-		setColorRequests:   make(chan setColorRequest),
-		listRequests:       make(chan listRequest),
-		finishedTimerIDs:   make(chan int),
-		done:               make(chan struct{}),
-		bar:                bar,
-		loadSettings:       loadSettings,
-		alertTimerFinished: alertTimerFinished,
-		startupGracePeriod: startupGracePeriod,
+		startRequests:          make(chan startRequest),
+		stopRequests:           make(chan stopRequest),
+		setColorRequests:       make(chan setColorRequest),
+		listRequests:           make(chan listRequest),
+		finishedTimerIDs:       make(chan int),
+		done:                   make(chan struct{}),
+		bar:                    bar,
+		loadSettings:           loadSettings,
+		postFinishNotification: postFinishNotification,
+		startupGracePeriod:     startupGracePeriod,
 	}
 }
 
@@ -176,8 +176,7 @@ func (o *timerOrchestrator) startTimerGoroutine(ctx context.Context, timers map[
 	timerCtx, cancel := context.WithCancel(ctx)
 	timers[id] = runningTimer{snapshot, cancel}
 	o.bar.addTimerItem(id, name, snapshot.Color)
-	go runCountdownTimer(timerCtx, snapshot, o.bar,
-		func(timerName string) { o.alertTimerFinished(timerName, settings) },
+	go runCountdownTimer(timerCtx, snapshot, settings, o.bar, o.postFinishNotification,
 		func(id int) {
 			select {
 			case o.finishedTimerIDs <- id:

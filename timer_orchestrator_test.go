@@ -6,19 +6,19 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
-	"sync"
+	"strings"
 	"testing"
 	"time"
 )
 
 const testGracePeriod = time.Minute
 
-func noAlert(string, userSettings) {}
+func noAlert(string) {}
 
 func defaultSettingsLoader() (userSettings, error) { return defaultUserSettings(), nil }
 
 // startOrchestrator runs the orchestrator and returns it with a channel closed when run returns.
-func startOrchestrator(t *testing.T, bar menuBar, load func() (userSettings, error), alert func(string, userSettings), grace time.Duration) (*timerOrchestrator, <-chan struct{}) {
+func startOrchestrator(t *testing.T, bar menuBar, load func() (userSettings, error), alert func(string), grace time.Duration) (*timerOrchestrator, <-chan struct{}) {
 	t.Helper()
 	o := newTimerOrchestrator(bar, load, alert, grace)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -137,25 +137,53 @@ func TestGoroutineCountIsBaselinePlusRunningTimers(t *testing.T) {
 	waitForGoroutineCount(t, baseline-1)
 }
 
-func TestRunExitsWhenLastTimerFinishes(t *testing.T) {
-	var mu sync.Mutex
-	var alertedName string
-	var alertedSettings userSettings
-	alert := func(name string, settings userSettings) {
-		mu.Lock()
-		defer mu.Unlock()
-		alertedName, alertedSettings = name, settings
+// waitForCall polls the fake until a call with the given prefix is recorded.
+func waitForCall(t *testing.T, bar *fakeMenuBar, prefix string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !slices.ContainsFunc(bar.recordedCalls(), func(call string) bool { return strings.HasPrefix(call, prefix) }) {
+		if time.Now().After(deadline) {
+			t.Fatalf("no %q call; calls = %v", prefix, bar.recordedCalls())
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
-	o, returned := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, alert, testGracePeriod)
+}
+
+func TestOvertimeTimerStaysUntilStopped(t *testing.T) {
+	bar := &fakeMenuBar{}
+	o, returned := startOrchestrator(t, bar, defaultSettingsLoader, noAlert, testGracePeriod)
 	if _, err := o.startTimer("", 50*time.Millisecond, automaticMenuBarColor); err != nil {
 		t.Fatal(err)
 	}
-	waitForReturn(t, returned)
-	mu.Lock()
-	defer mu.Unlock()
-	if alertedName != "t1" || alertedSettings != defaultUserSettings() {
-		t.Errorf("alert = (%q, %+v)", alertedName, alertedSettings)
+	waitForCall(t, bar, "overtime ")
+	select {
+	case <-returned:
+		t.Fatal("run returned while a timer was in overtime")
+	default:
 	}
+	if got := o.listTimers(); len(got) != 1 {
+		t.Fatalf("timers = %v", got)
+	}
+	if err := o.stopTimer(1); err != nil {
+		t.Fatal(err)
+	}
+	waitForReturn(t, returned)
+}
+
+func TestOvertimeKeepsOneGoroutinePerTimer(t *testing.T) {
+	bar := &fakeMenuBar{}
+	o, returned := startOrchestrator(t, bar, defaultSettingsLoader, noAlert, testGracePeriod)
+	o.listTimers()
+	baseline := settledGoroutineCount()
+	if _, err := o.startTimer("", 20*time.Millisecond, automaticMenuBarColor); err != nil {
+		t.Fatal(err)
+	}
+	waitForCall(t, bar, "overtime ")
+	waitForGoroutineCount(t, baseline+1)
+	if err := o.stopTimer(1); err != nil {
+		t.Fatal(err)
+	}
+	waitForReturn(t, returned)
 }
 
 func TestRunExitsAfterStartupGraceWithoutTimers(t *testing.T) {

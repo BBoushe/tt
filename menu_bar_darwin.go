@@ -37,6 +37,11 @@ func (appKitMenuBar) showRemainingTime(id int, remainingText string) {
 // Temporary no-op until the AppKit Color submenu lands.
 func (appKitMenuBar) setTimerColor(id int, color menuBarColor) {}
 
+// Temporary no-ops until the AppKit overtime UI lands.
+func (appKitMenuBar) showOvertime(id int, overtimeText string) {}
+func (appKitMenuBar) showFinishedDialog(id int, name string)   {}
+func (appKitMenuBar) playFinishSound(id int, soundName string) {}
+
 func (appKitMenuBar) removeTimerItem(id int) { C.ttRemoveTimerItem(C.int(id)) }
 
 // runAppKitEventLoop blocks; call it on the main goroutine.

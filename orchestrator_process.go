@@ -140,7 +140,7 @@ func runOrchestratorProcess(dir userDirectory, bar menuBar, runMenuBarEventLoop 
 
 	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stopSignals()
-	orchestrator := newTimerOrchestrator(bar, func() (userSettings, error) { return loadUserSettings(dir.configPath()) }, playFinishAlert, defaultStartupGracePeriod)
+	orchestrator := newTimerOrchestrator(bar, func() (userSettings, error) { return loadUserSettings(dir.configPath()) }, postFinishNotification, defaultStartupGracePeriod)
 	stopTimerFromMenuBar = func(id int) { go orchestrator.stopTimer(id) }
 	changeTimerColorFromMenuBar = func(id int, color menuBarColor) { go orchestrator.setTimerColor(id, color) }
 	served := make(chan struct{})

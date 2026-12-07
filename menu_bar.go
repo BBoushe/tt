@@ -57,11 +57,15 @@ func pickFirstUnusedColor(colorsInUse []menuBarColor) menuBarColor {
 type menuBar interface {
 	addTimerItem(id int, name string, color menuBarColor)
 	showRemainingTime(id int, remainingText string)
+	// removeTimerItem also stops the timer's sound and closes its dialog.
 	removeTimerItem(id int)
 	setTimerColor(id int, color menuBarColor)
+	showOvertime(id int, overtimeText string) // red overtime text; the item's Stop entry reads "Dismiss"
+	showFinishedDialog(id int, name string)
+	playFinishSound(id int, soundName string)
 }
 
-// stopTimerFromMenuBar is set by the orchestrator; the AppKit code calls it when the user clicks "Stop".
+// stopTimerFromMenuBar is set by the orchestrator; the AppKit code calls it for Stop, Dismiss and the dialog's OK.
 var stopTimerFromMenuBar func(id int)
 
 // changeTimerColorFromMenuBar is set by the orchestrator; the AppKit Color submenu calls it.
