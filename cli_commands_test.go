@@ -49,11 +49,52 @@ func TestResolveStartArguments(t *testing.T) {
 	}
 }
 
+func TestResolveNamedStartArguments(t *testing.T) {
+	aliases := map[string]time.Duration{"poms": 25 * time.Minute}
+	for _, c := range []struct {
+		words                []string
+		aliasName, timerName string
+		d                    time.Duration
+	}{
+		{[]string{"25"}, "", "", 25 * time.Minute},
+		{[]string{"25", "min"}, "", "", 25 * time.Minute},
+		{[]string{"1", "30"}, "", "", 90 * time.Minute},
+		{[]string{"25", "work"}, "", "work", 25 * time.Minute},
+		{[]string{"1", "30", "deploy"}, "", "deploy", 90 * time.Minute},
+		{[]string{"25", "min", "tea"}, "", "tea", 25 * time.Minute},
+		{[]string{"1h30m", "focus"}, "", "focus", 90 * time.Minute},
+		{[]string{"poms"}, "poms", "", 25 * time.Minute},
+		{[]string{"poms", "write"}, "poms", "write", 25 * time.Minute},
+	} {
+		aliasName, timerName, d, err := resolveNamedStartArguments(c.words, aliases)
+		if err != nil || aliasName != c.aliasName || timerName != c.timerName || d != c.d {
+			t.Errorf("%v: got %q %q %v %v", c.words, aliasName, timerName, d, err)
+		}
+	}
+	for words, wantError := range map[string]string{
+		"nope work":         `unknown alias "nope"`,
+		"25 waytoolongname": "invalid duration",
+		"poms 5":            "invalid duration",
+		"1000h work":        "above 999h",
+		"0 work":            "must be positive",
+	} {
+		if _, _, _, err := resolveNamedStartArguments(strings.Fields(words), aliases); err == nil || !strings.Contains(err.Error(), wantError) {
+			t.Errorf("%s: got %v, want %q", words, err, wantError)
+		}
+	}
+}
+
 func TestFormatStartMessage(t *testing.T) {
-	if got, want := formatStartMessage("", 4, 90*time.Minute, 42959), "Timer started with id 4 (1h30m)\nMain pid is 42959\n"; got != want {
+	if got, want := formatStartMessage("", "work", 4, 25*time.Minute, 42959), "Timer work started with id 4 (25m)\nMain pid is 42959\n"; got != want {
 		t.Errorf("got %q", got)
 	}
-	if got, want := formatStartMessage("poms", 4, 25*time.Minute, 42959), "Started timer alias poms (25m), id 4\nMain pid is 42959\n"; got != want {
+	if got, want := formatStartMessage("poms", "write", 4, 25*time.Minute, 42959), "Started timer alias poms as write (25m), id 4\nMain pid is 42959\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+	if got, want := formatStartMessage("", "", 4, 90*time.Minute, 42959), "Timer started with id 4 (1h30m)\nMain pid is 42959\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+	if got, want := formatStartMessage("poms", "", 4, 25*time.Minute, 42959), "Started timer alias poms (25m), id 4\nMain pid is 42959\n"; got != want {
 		t.Errorf("got %q", got)
 	}
 }

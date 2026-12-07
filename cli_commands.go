@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -15,8 +16,8 @@ import (
 )
 
 const usageText = `usage:
-  tt start <duration>          start a timer, e.g. tt start 25 min
-  tt start <alias>             start a timer from a saved alias
+  tt start <duration> [name]   start a timer, optionally named (1-8 chars)
+  tt start <alias> [name]      start a timer from a saved alias
   tt start ... --color=<name>  pick a timer color (see tt colors)
   tt stop <id>                 stop one timer
   tt stop all                  stop all timers
@@ -26,6 +27,12 @@ const usageText = `usage:
   tt sets <duration> <name>    save a duration alias
   tt config                    edit ~/.tt/config
   tt doctor                    show recorded crashes
+
+durations:
+  25                           a single number is minutes
+  1 30                         hours minutes
+  1 30 15                      hours minutes seconds
+  25m, 1h30m, 90s, 25 min      with units (up to 999h)
 `
 
 func runCommandLine(arguments []string, stdout, stderr io.Writer) int {
@@ -86,7 +93,7 @@ func runStart(words []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	aliasName, duration, err := resolveStartArguments(words, aliases)
+	aliasName, timerName, duration, err := resolveNamedStartArguments(words, aliases)
 	if err != nil {
 		return err
 	}
@@ -97,11 +104,11 @@ func runStart(words []string, stdout io.Writer) error {
 	if err := ensureOrchestratorRunning(dir); err != nil {
 		return err
 	}
-	response, err := sendOrchestratorRequest(dir.socketPath(), orchestratorRequest{Kind: "start", Name: aliasName, Duration: duration, Color: colorRequestName})
+	response, err := sendOrchestratorRequest(dir.socketPath(), orchestratorRequest{Kind: "start", Name: cmp.Or(timerName, aliasName), Duration: duration, Color: colorRequestName})
 	if err != nil {
 		return err
 	}
-	fmt.Fprint(stdout, formatStartMessage(aliasName, response.Timer.ID, duration, response.OrchestratorPID))
+	fmt.Fprint(stdout, formatStartMessage(aliasName, timerName, response.Timer.ID, duration, response.OrchestratorPID))
 	return nil
 }
 
@@ -219,9 +226,27 @@ func resolveStartArguments(words []string, aliases map[string]time.Duration) (al
 	return "", d, err
 }
 
-func formatStartMessage(aliasName string, id int, d time.Duration, orchestratorPID int) string {
-	if aliasName != "" {
+// resolveNamedStartArguments reads "<duration|alias> [name]": the words as a whole win, then the last word is tried as the timer name.
+func resolveNamedStartArguments(words []string, aliases map[string]time.Duration) (aliasName, timerName string, d time.Duration, err error) {
+	aliasName, d, err = resolveStartArguments(words, aliases)
+	if err == nil || len(words) < 2 || validateAliasName(words[len(words)-1]) != nil {
+		return aliasName, "", d, err
+	}
+	aliasName, d, err = resolveStartArguments(words[:len(words)-1], aliases)
+	if err != nil {
+		return "", "", 0, err
+	}
+	return aliasName, words[len(words)-1], d, nil
+}
+
+func formatStartMessage(aliasName, timerName string, id int, d time.Duration, orchestratorPID int) string {
+	switch {
+	case aliasName != "" && timerName != "":
+		return fmt.Sprintf("Started timer alias %s as %s (%s), id %d\nMain pid is %d\n", aliasName, timerName, formatDurationShort(d), id, orchestratorPID)
+	case aliasName != "":
 		return fmt.Sprintf("Started timer alias %s (%s), id %d\nMain pid is %d\n", aliasName, formatDurationShort(d), id, orchestratorPID)
+	case timerName != "":
+		return fmt.Sprintf("Timer %s started with id %d (%s)\nMain pid is %d\n", timerName, id, formatDurationShort(d), orchestratorPID)
 	}
 	return fmt.Sprintf("Timer started with id %d (%s)\nMain pid is %d\n", id, formatDurationShort(d), orchestratorPID)
 }
