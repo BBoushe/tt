@@ -75,6 +75,7 @@ tt stop all                  # stop everything
 | `tt ls` | List running timers with time left and when they end |
 | `tt sets <duration> <name>` | Save a duration as an alias |
 | `tt la` | List saved aliases |
+| `tt rm <alias>` / `tt rm all` | Remove one saved alias, or all of them |
 | `tt colors` | Show the available colors |
 | `tt config` | Open `~/.tt/config` in `$EDITOR` (nano by default) |
 | `tt doctor` | Show readable crash reports, if there ever were any |
@@ -97,7 +98,7 @@ Anything after the duration that isn't part of it becomes the timer's name, so `
 
 <img src="assets/aliases.gif" width="800" alt="Saving the aliases poms and break, listing them and starting timers from them">
 
-Aliases are checked before durations, so you can name one `15min` if you like. Names are 1–8 characters of `a-z`, `0-9`, `_` or `-`, and can't be only digits.
+Aliases are checked before durations, so you can name one `15min` if you like. Names are 1–8 characters of `a-z`, `0-9`, `_` or `-`, can't be only digits, and can't be `all`. Remove one with `tt rm poms`, or every alias with `tt rm all`.
 
 ### Colors
 

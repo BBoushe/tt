@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -24,6 +25,7 @@ const usageText = `usage:
   tt ls                        list running timers
   tt colors                    list timer colors
   tt la                        list saved aliases
+  tt rm <alias>|all            remove a saved alias, or all of them
   tt sets <duration> <name>    save a duration alias
   tt config                    edit ~/.tt/config
   tt doctor                    show recorded crashes
@@ -53,6 +55,8 @@ func runCommandLine(arguments []string, stdout, stderr io.Writer) int {
 		err = runList(stdout)
 	case command == "la" && len(rest) == 0:
 		err = runListAliases(stdout)
+	case command == "rm" && len(rest) == 1:
+		err = runRemoveAliases(rest[0], stdout)
 	case command == "sets" && len(rest) >= 2:
 		err = runSets(rest, stdout)
 	case command == "config" && len(rest) == 0:
@@ -164,6 +168,31 @@ func runListAliases(stdout io.Writer) error {
 		return err
 	}
 	fmt.Fprint(stdout, formatAliasTable(aliases))
+	return nil
+}
+
+func runRemoveAliases(name string, stdout io.Writer) error {
+	dir, err := openUserDirectory()
+	if err != nil {
+		return err
+	}
+	removed, err := removeTimerAliases(dir.aliasesPath(), name)
+	if err != nil {
+		return err
+	}
+	if name != "all" {
+		fmt.Fprintf(stdout, "Alias %s removed (%s)\n", name, formatDurationShort(removed[name]))
+		return nil
+	}
+	if len(removed) == 0 {
+		fmt.Fprintln(stdout, "No aliases saved")
+		return nil
+	}
+	descriptions := []string{}
+	for _, aliasName := range slices.Sorted(maps.Keys(removed)) {
+		descriptions = append(descriptions, fmt.Sprintf("%s (%s)", aliasName, formatDurationShort(removed[aliasName])))
+	}
+	fmt.Fprintf(stdout, "Removed all aliases: %s\n", strings.Join(descriptions, ", "))
 	return nil
 }
 

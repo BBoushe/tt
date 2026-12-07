@@ -242,3 +242,30 @@ func TestRunCommandLineStartColorErrors(t *testing.T) {
 		t.Fatalf("code %d stderr %q", code, stderr.String())
 	}
 }
+
+func TestRunCommandLineRemovesAliases(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	run := func(arguments ...string) (string, string, int) {
+		var stdout, stderr bytes.Buffer
+		code := runCommandLine(arguments, &stdout, &stderr)
+		return stdout.String(), stderr.String(), code
+	}
+	if out, _, code := run("rm", "all"); code != 0 || out != "No aliases saved\n" {
+		t.Fatalf("empty rm all: %q %d", out, code)
+	}
+	run("sets", "25m", "poms")
+	run("sets", "5m", "tea")
+	if out, _, code := run("rm", "poms"); code != 0 || out != "Alias poms removed (25m)\n" {
+		t.Fatalf("rm poms: %q %d", out, code)
+	}
+	if _, errOut, code := run("rm", "poms"); code != 1 || !strings.Contains(errOut, `unknown alias "poms" (saved: tea)`) {
+		t.Fatalf("rm missing: %q %d", errOut, code)
+	}
+	run("sets", "1h", "zz")
+	if out, _, code := run("rm", "all"); code != 0 || out != "Removed all aliases: tea (5m), zz (1h)\n" {
+		t.Fatalf("rm all: %q %d", out, code)
+	}
+	if out, _, _ := run("la"); out != "No aliases saved\n" {
+		t.Fatalf("la after rm all: %q", out)
+	}
+}
