@@ -38,6 +38,10 @@ func TestSocketStartListStop(t *testing.T) {
 	if len(response.Timers) != 1 || response.Timers[0].Name != "poms" {
 		t.Fatalf("unexpected list response %+v", response)
 	}
+	// A second timer keeps the orchestrator running after timer 1 is stopped.
+	if _, err = sendOrchestratorRequest(socketPath, orchestratorRequest{Kind: "start", Duration: time.Hour}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = sendOrchestratorRequest(socketPath, orchestratorRequest{Kind: "stop", ID: 1}); err != nil {
 		t.Fatal(err)
 	}
