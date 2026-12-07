@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.27 (standard library only), cgo + Objective-C (AppKit), macOS 13+.
 
-**Spec:** `docs/superpowers/specs/2026-12-07-tt-menu-bar-timer-design.md` — read it before any task.
+**Spec:** `docs/design/specs/2026-12-07-tt-menu-bar-timer-design.md` — read it before any task.
 
 ## Global Constraints
 

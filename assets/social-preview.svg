@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="page" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1C1C1E"/>
+      <stop offset="1" stop-color="#050506"/>
+    </linearGradient>
+    <style>
+      text { font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif; }
+      .digits { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+    </style>
+  </defs>
+  <rect width="1280" height="640" fill="url(#page)"/>
+  <rect x="0" y="0" width="1280" height="44" fill="#2A2A2D" opacity="0.85"/>
+  <g font-size="19" fill="#F2F2F7">
+    <text x="760" y="29"><tspan fill="#FF9500">●</tspan> focus <tspan class="digits">24:12</tspan></text>
+    <text x="918" y="29"><tspan fill="#007AFF">●</tspan> deploy <tspan class="digits">1:29:40</tspan></text>
+    <text x="1104" y="29"><tspan fill="#34C759">●</tspan> tea <tspan class="digits" fill="#FF3B30">−00:42</tspan></text>
+  </g>
+  <svg x="120" y="196" width="248" height="248" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2C2C2E"/>
+      <stop offset="1" stop-color="#0E0E10"/>
+    </linearGradient>
+    <linearGradient id="progress" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFB340"/>
+      <stop offset="1" stop-color="#FF9500"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="115" fill="url(#background)"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#3A3A3C" stroke-width="28"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="url(#progress)" stroke-width="28"
+          stroke-linecap="round" stroke-dasharray="760 1056" transform="rotate(-90 256 256)"/>
+  <g transform="translate(256 256) scale(0.82) translate(-256 -256)" fill="none" stroke="#FFFFFF"
+     stroke-width="36" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M202 160 V296 Q202 344 250 344"/>
+    <path d="M306 160 V296 Q306 344 354 344"/>
+    <path d="M166 220 H344"/>
+  </g>
+</svg>
+  <text x="430" y="330" font-size="120" font-weight="700" fill="#FFFFFF" letter-spacing="-3">tt</text>
+  <text x="434" y="392" font-size="40" font-weight="500" fill="#EBEBF5" opacity="0.92">Terminal timers that live in your menu bar.</text>
+  <text x="434" y="444" font-size="26" fill="#EBEBF5" opacity="0.6" class="digits">$ tt start 25 focus --color=orange</text>
+</svg>

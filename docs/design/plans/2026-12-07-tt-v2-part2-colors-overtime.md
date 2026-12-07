@@ -14,7 +14,7 @@
 
 **Tech Stack:** Go 1.27 (standard library), cgo + Objective-C with ARC (AppKit), macOS 13+.
 
-**Spec:** `docs/superpowers/specs/2026-12-07-tt-v2-design.md`: "Part 2", "Settled details", and the ENDS AT weekday addition below. It builds on `docs/superpowers/specs/2026-12-07-tt-menu-bar-timer-design.md`.
+**Spec:** `docs/design/specs/2026-12-07-tt-v2-design.md`: "Part 2", "Settled details", and the ENDS AT weekday addition below. It builds on `docs/design/specs/2026-12-07-tt-menu-bar-timer-design.md`.
 
 **ENDS AT weekday (added by the user after Part 1):** when a timer ends more than 24h from now, `tt ls` shows ENDS AT as `Mon 15:04` (Go layout `"Mon 15:04"`). Otherwise it stays `15:04`.
 

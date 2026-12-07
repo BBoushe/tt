@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.27, standard library only.
 
-**Spec:** `docs/superpowers/specs/2026-12-07-tt-v2-design.md` (sections "Part 1" and "Settled details"), on top of `docs/superpowers/specs/2026-12-07-tt-menu-bar-timer-design.md`.
+**Spec:** `docs/design/specs/2026-12-07-tt-v2-design.md` (sections "Part 1" and "Settled details"), on top of `docs/design/specs/2026-12-07-tt-menu-bar-timer-design.md`.
 
 ## Global Constraints
 
