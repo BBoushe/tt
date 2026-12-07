@@ -100,7 +100,7 @@ Anything after the duration that isn't part of it becomes the timer's name, so `
 
 ### Aliases
 
-<img src="assets/aliases.gif" width="800" alt="Saving the aliases poms and break, listing them and starting timers from them">
+<img src="assets/aliases.gif" width="800" alt="Saving the aliases poms and break, starting timers from them, then removing break with tt rm and the rest with tt rm all">
 
 Aliases are checked before durations, so you can name one `15min` if you like. Names are 1–8 characters of `a-z`, `0-9`, `_` or `-`, can't be only digits, and can't be `all`. Remove one with `tt rm poms`, or every alias with `tt rm all`.
 
