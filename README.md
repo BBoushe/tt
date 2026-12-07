@@ -35,26 +35,28 @@
 
 ## Install
 
-You need macOS 13 or later, [Go 1.27+](https://go.dev/dl/) and the Xcode Command Line Tools (`xcode-select --install`), because the menu bar part is compiled with cgo.
+```sh
+brew install BBoushe/tap/tt
+```
+
+That's it: `tt` is on your `PATH`, and `brew upgrade` keeps it current. Requires macOS 13 or later.
+
+<details>
+<summary>With Go instead</summary>
+
+You need [Go 1.27+](https://go.dev/dl/) and the Xcode Command Line Tools (`xcode-select --install`), because the menu bar part is compiled with cgo.
 
 ```sh
 go install github.com/BBoushe/tt@latest
 ```
 
-This puts `tt` in `$(go env GOPATH)/bin`, usually `~/go/bin`. If your shell says `command not found: tt`, that folder isn't on your `PATH` yet:
+This puts `tt` in `~/go/bin`. If your shell says `command not found: tt`, add that folder to your `PATH`:
 
 ```sh
 echo 'export PATH="$HOME/go/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ```
 
-<details>
-<summary>Build from source</summary>
-
-```sh
-git clone https://github.com/BBoushe/tt.git
-cd tt
-go build -o /usr/local/bin/tt .
-```
+To build from a clone instead: `git clone https://github.com/BBoushe/tt.git && cd tt && go build -o /usr/local/bin/tt .`
 </details>
 
 ## Quick start
