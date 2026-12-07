@@ -1,12 +1,22 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
 
-const maximumTimerDuration = 99 * time.Hour
+const maximumTimerDuration = 999 * time.Hour
+
+var (
+	errDurationNotPositive = errors.New("duration must be positive")
+	errDurationAboveLimit  = errors.New("Unable to start timer above 999h")
+)
+
+var wellFormedDuration = regexp.MustCompile(`^([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$`)
 
 // Longest words first: the replacer takes the first match at each position.
 var unitWordsToSingleLetters = strings.NewReplacer(
@@ -15,17 +25,59 @@ var unitWordsToSingleLetters = strings.NewReplacer(
 	"seconds", "s", "second", "s", "secs", "s", "sec", "s",
 )
 
+func isPlainInteger(word string) bool {
+	return word != "" && strings.Trim(word, "0123456789") == ""
+}
+
 func parseTimerDuration(words []string) (time.Duration, error) {
-	text := unitWordsToSingleLetters.Replace(strings.ToLower(strings.Join(words, "")))
-	if text != "" && strings.Trim(text, "0123456789") == "" {
-		text += "m"
+	joined := strings.Join(words, " ")
+	invalid := func(reason string) error {
+		if reason == "" {
+			return fmt.Errorf("invalid duration %q", joined)
+		}
+		return fmt.Errorf("invalid duration %q: %s", joined, reason)
 	}
-	duration, err := time.ParseDuration(text)
-	if err != nil {
-		return 0, fmt.Errorf("invalid duration %q", strings.Join(words, " "))
+	allPlain := len(words) > 0
+	for i, word := range words {
+		allPlain = allPlain && isPlainInteger(word)
+		if isPlainInteger(word) && i+1 < len(words) && words[i+1][0] >= '0' && words[i+1][0] <= '9' && !isPlainInteger(words[i+1]) {
+			return 0, invalid("mix of plain numbers and units")
+		}
 	}
-	if duration <= 0 || duration > maximumTimerDuration {
-		return 0, fmt.Errorf("duration %q must be positive and at most %s", strings.Join(words, " "), "99h")
+
+	var duration time.Duration
+	if allPlain {
+		if len(words) > 3 {
+			return 0, invalid("use at most 3 numbers (hours minutes seconds)")
+		}
+		secondsPerPosition := [][]int64{{60}, {3600, 60}, {3600, 60, 1}}[len(words)-1]
+		var totalSeconds int64
+		for i, word := range words {
+			if len(word) > 7 {
+				return 0, errDurationAboveLimit
+			}
+			number, _ := strconv.ParseInt(word, 10, 64)
+			totalSeconds += number * secondsPerPosition[i]
+			if totalSeconds > int64(maximumTimerDuration/time.Second) {
+				return 0, errDurationAboveLimit
+			}
+		}
+		duration = time.Duration(totalSeconds) * time.Second
+	} else {
+		text := unitWordsToSingleLetters.Replace(strings.ToLower(strings.Join(words, "")))
+		var err error
+		if duration, err = time.ParseDuration(text); err != nil {
+			if wellFormedDuration.MatchString(text) {
+				return 0, errDurationAboveLimit // well-formed but ParseDuration failed: overflow
+			}
+			return 0, invalid("")
+		}
+	}
+	if duration <= 0 {
+		return 0, errDurationNotPositive
+	}
+	if duration > maximumTimerDuration {
+		return 0, errDurationAboveLimit
 	}
 	return duration, nil
 }

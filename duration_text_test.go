@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,13 @@ func TestParseTimerDurationAcceptsAllForms(t *testing.T) {
 		"1h30m":       90 * time.Minute,
 		"2 hours":     2 * time.Hour,
 		"1 HR 5 Secs": time.Hour + 5*time.Second,
+		"1 30":        90 * time.Minute,
+		"1 30 59":     time.Hour + 30*time.Minute + 59*time.Second,
+		"1 90":        150 * time.Minute,
+		"0 0 30":      30 * time.Second,
+		"120h":        120 * time.Hour,
+		"999h":        999 * time.Hour,
+		"1 30 65":     time.Hour + 31*time.Minute + 5*time.Second,
 	}
 	for input, want := range cases {
 		got, err := parseTimerDuration(strings.Fields(input))
@@ -28,9 +36,33 @@ func TestParseTimerDurationAcceptsAllForms(t *testing.T) {
 }
 
 func TestParseTimerDurationRejects(t *testing.T) {
-	for _, input := range []string{"", "0", "-5m", "poms", "100h", "5 bananas"} {
+	for _, input := range []string{"", "0", "-5m", "poms", "1000h", "5 bananas"} {
 		if got, err := parseTimerDuration(strings.Fields(input)); err == nil {
 			t.Errorf("parseTimerDuration(%q) = %v; want error", input, got)
+		}
+	}
+}
+
+func TestParseTimerDurationErrorMessages(t *testing.T) {
+	cases := []struct {
+		input    string
+		sentinel error
+		text     string
+	}{
+		{"0", errDurationNotPositive, "duration must be positive"},
+		{"0 0 0", errDurationNotPositive, "duration must be positive"},
+		{"1000h", errDurationAboveLimit, "Unable to start timer above 999h"},
+		{"999 0 1", errDurationAboveLimit, "Unable to start timer above 999h"},
+		{"99999999999999", errDurationAboveLimit, "Unable to start timer above 999h"},
+		{"9999999999999999999h", errDurationAboveLimit, "Unable to start timer above 999h"},
+		{"1 2 3 4", nil, `invalid duration "1 2 3 4": use at most 3 numbers (hours minutes seconds)`},
+		{"1 30min", nil, `invalid duration "1 30min": mix of plain numbers and units`},
+		{"poms", nil, `invalid duration "poms"`},
+	}
+	for _, c := range cases {
+		_, err := parseTimerDuration(strings.Fields(c.input))
+		if err == nil || err.Error() != c.text || (c.sentinel != nil && !errors.Is(err, c.sentinel)) {
+			t.Errorf("parseTimerDuration(%q) error = %v; want %q (is %v)", c.input, err, c.text, c.sentinel)
 		}
 	}
 }
