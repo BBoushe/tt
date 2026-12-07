@@ -83,12 +83,15 @@ static void markColor(NSNumber *key) {
 
 static NSMenuItem *colorMenuItem(int timerID) {
     NSMenu *submenu = [NSMenu new];
+    NSFont *menuFont = [NSFont menuFontOfSize:0];
     for (int index = 0; index < 8; index++) {
         NSMenuItem *entry = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(pickColor:) keyEquivalent:@""];
         NSMutableAttributedString *title = [[NSMutableAttributedString alloc]
-            initWithString:@"●" attributes:@{NSForegroundColorAttributeName: systemColorAt(index)}];
+            initWithString:@"●"
+                attributes:@{NSForegroundColorAttributeName: systemColorAt(index), NSFontAttributeName: menuFont}];
         [title appendAttributedString:[[NSAttributedString alloc]
-            initWithString:[@" " stringByAppendingString:colorTitleAt(index)]]];
+            initWithString:[@" " stringByAppendingString:colorTitleAt(index)]
+                attributes:@{NSFontAttributeName: menuFont}]];
         entry.attributedTitle = title;
         entry.target = stopTarget;
         entry.tag = index;
@@ -190,7 +193,7 @@ void ttShowFinishedDialog(int timerID, const char *name) {
         dispatch_async(dispatch_get_main_queue(), ^{
             @autoreleasepool {
                 NSNumber *key = @(timerID);
-                if (panels[key]) return;
+                if (panels[key] || !items[key]) return;
                 NSSize size = NSMakeSize(280, 96);
                 NSPanel *panel = [[NSPanel alloc]
                     initWithContentRect:NSMakeRect(0, 0, size.width, size.height)
