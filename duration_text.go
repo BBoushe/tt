@@ -38,11 +38,8 @@ func parseTimerDuration(words []string) (time.Duration, error) {
 		return fmt.Errorf("invalid duration %q: %s", joined, reason)
 	}
 	allPlain := len(words) > 0
-	for i, word := range words {
+	for _, word := range words {
 		allPlain = allPlain && isPlainInteger(word)
-		if isPlainInteger(word) && i+1 < len(words) && words[i+1][0] >= '0' && words[i+1][0] <= '9' && !isPlainInteger(words[i+1]) {
-			return 0, invalid("mix of plain numbers and units")
-		}
 	}
 
 	var duration time.Duration
@@ -64,6 +61,11 @@ func parseTimerDuration(words []string) (time.Duration, error) {
 		}
 		duration = time.Duration(totalSeconds) * time.Second
 	} else {
+		for i, word := range words[:max(len(words)-1, 0)] {
+			if isPlainInteger(word) && strings.IndexAny(words[i+1], "0123456789") == 0 {
+				return 0, invalid("mix of plain numbers and units")
+			}
+		}
 		text := unitWordsToSingleLetters.Replace(strings.ToLower(strings.Join(words, "")))
 		var err error
 		if duration, err = time.ParseDuration(text); err != nil {

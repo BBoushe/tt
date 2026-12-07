@@ -57,6 +57,8 @@ func TestParseTimerDurationErrorMessages(t *testing.T) {
 		{"9999999999999999999h", errDurationAboveLimit, "Unable to start timer above 999h"},
 		{"1 2 3 4", nil, `invalid duration "1 2 3 4": use at most 3 numbers (hours minutes seconds)`},
 		{"1 30min", nil, `invalid duration "1 30min": mix of plain numbers and units`},
+		{"1 30 min", nil, `invalid duration "1 30 min": mix of plain numbers and units`},
+		{"1 2 h", nil, `invalid duration "1 2 h": mix of plain numbers and units`},
 		{"poms", nil, `invalid duration "poms"`},
 	}
 	for _, c := range cases {
@@ -64,6 +66,12 @@ func TestParseTimerDurationErrorMessages(t *testing.T) {
 		if err == nil || err.Error() != c.text || (c.sentinel != nil && !errors.Is(err, c.sentinel)) {
 			t.Errorf("parseTimerDuration(%q) error = %v; want %q (is %v)", c.input, err, c.text, c.sentinel)
 		}
+	}
+}
+
+func TestParseTimerDurationEmptyWordDoesNotPanic(t *testing.T) {
+	if got, err := parseTimerDuration([]string{"1", ""}); err == nil {
+		t.Errorf("parseTimerDuration([1 \"\"]) = %v; want error", got)
 	}
 }
 
