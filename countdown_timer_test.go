@@ -60,3 +60,15 @@ func TestCountdownTimerCancelledRemovesItemWithoutAlert(t *testing.T) {
 		t.Errorf("calls = %v, want %v", got, want)
 	}
 }
+
+func TestCountdownTimerPanicInAlertStillReportsFinished(t *testing.T) {
+	bar := &fakeMenuBar{}
+	timer := timerSnapshot{ID: 4, Name: "x", EndsAt: time.Now().Add(-time.Second)}
+	reported := 0
+	runCountdownTimer(context.Background(), timer, bar,
+		func(string) { panic("boom") },
+		func(id int) { reported++ })
+	if reported != 1 {
+		t.Errorf("reportFinished called %d times, want 1", reported)
+	}
+}

@@ -21,6 +21,7 @@ func runCountdownTimer(ctx context.Context, timer timerSnapshot, bar menuBar, al
 		if recovered := recover(); recovered != nil {
 			log.Printf("timer %d panic: %v\n%s", timer.ID, recovered, debug.Stack())
 			bar.removeTimerItem(timer.ID)
+			reportFinished(timer.ID)
 		}
 	}()
 

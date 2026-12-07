@@ -1,0 +1,177 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"runtime"
+	"sync"
+	"testing"
+	"time"
+)
+
+const testGracePeriod = time.Minute
+
+func noAlert(string, userSettings) {}
+
+func defaultSettingsLoader() (userSettings, error) { return defaultUserSettings(), nil }
+
+// startOrchestrator runs the orchestrator and returns it with a channel closed when run returns.
+func startOrchestrator(t *testing.T, bar menuBar, load func() (userSettings, error), alert func(string, userSettings), grace time.Duration) (*timerOrchestrator, <-chan struct{}) {
+	t.Helper()
+	o := newTimerOrchestrator(bar, load, alert, grace)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	returned := make(chan struct{})
+	go func() { o.run(ctx); close(returned) }()
+	return o, returned
+}
+
+func waitForGoroutineCount(t *testing.T, want int) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for runtime.NumGoroutine() != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("goroutines = %d, want %d", runtime.NumGoroutine(), want)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func waitForReturn(t *testing.T, returned <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-returned:
+	case <-time.After(time.Second):
+		t.Fatal("run did not return within 1s")
+	}
+}
+
+func TestStartTimerAssignsIncrementingIDsNamesAndColors(t *testing.T) {
+	bar := &fakeMenuBar{}
+	o, _ := startOrchestrator(t, bar, defaultSettingsLoader, noAlert, testGracePeriod)
+	wantNames := []string{"t1", "poms", "t3"}
+	passedNames := []string{"", "poms", ""}
+	wantColors := []menuBarColor{orangeMenuBarColor, blueMenuBarColor, greenMenuBarColor}
+	for i := range passedNames {
+		snapshot, err := o.startTimer(passedNames[i], time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if snapshot.ID != i+1 || snapshot.Name != wantNames[i] || snapshot.Color != wantColors[i] {
+			t.Errorf("snapshot %d = %+v", i, snapshot)
+		}
+	}
+	var adds []string
+	for _, call := range bar.recordedCalls() {
+		if len(call) > 3 && call[:3] == "add" {
+			adds = append(adds, call)
+		}
+	}
+	want := []string{"add 1 t1 0", "add 2 poms 1", "add 3 t3 2"}
+	if !reflect.DeepEqual(adds, want) {
+		t.Errorf("adds = %v, want %v", adds, want)
+	}
+}
+
+func TestStartTimerRefusesPastMaxTimers(t *testing.T) {
+	load := func() (userSettings, error) { s := defaultUserSettings(); s.maxTimers = 2; return s, nil }
+	o, _ := startOrchestrator(t, &fakeMenuBar{}, load, noAlert, testGracePeriod)
+	for range 2 {
+		if _, err := o.startTimer("", time.Hour); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := o.startTimer("", time.Hour)
+	want := "max_timers (2) reached — stop one with tt stop <id> or raise it with tt config"
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}
+
+func TestStartTimerReturnsSettingsError(t *testing.T) {
+	settingsErr := errors.New("bad settings")
+	o, _ := startOrchestrator(t, &fakeMenuBar{}, func() (userSettings, error) { return userSettings{}, settingsErr }, noAlert, testGracePeriod)
+	if _, err := o.startTimer("", time.Hour); !errors.Is(err, settingsErr) {
+		t.Errorf("err = %v, want %v", err, settingsErr)
+	}
+}
+
+func TestGoroutineCountIsBaselinePlusRunningTimers(t *testing.T) {
+	o := newTimerOrchestrator(&fakeMenuBar{}, defaultSettingsLoader, noAlert, testGracePeriod)
+	returned := make(chan struct{})
+	go func() { o.run(context.Background()); close(returned) }()
+	// Wait until run is scheduled so the baseline includes it.
+	o.listTimers()
+	baseline := runtime.NumGoroutine()
+
+	for range 3 {
+		if _, err := o.startTimer("", time.Hour); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitForGoroutineCount(t, baseline+3)
+	for _, id := range []int{1, 2} {
+		if err := o.stopTimer(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitForGoroutineCount(t, baseline+1)
+	if err := o.stopTimer(3); err != nil {
+		t.Fatal(err)
+	}
+	waitForReturn(t, returned)
+	waitForGoroutineCount(t, baseline-1)
+}
+
+func TestRunExitsWhenLastTimerFinishes(t *testing.T) {
+	var mu sync.Mutex
+	var alertedName string
+	var alertedSettings userSettings
+	alert := func(name string, settings userSettings) {
+		mu.Lock()
+		defer mu.Unlock()
+		alertedName, alertedSettings = name, settings
+	}
+	o, returned := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, alert, testGracePeriod)
+	if _, err := o.startTimer("", 50*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	waitForReturn(t, returned)
+	mu.Lock()
+	defer mu.Unlock()
+	if alertedName != "t1" || alertedSettings != defaultUserSettings() {
+		t.Errorf("alert = (%q, %+v)", alertedName, alertedSettings)
+	}
+}
+
+func TestRunExitsAfterStartupGraceWithoutTimers(t *testing.T) {
+	_, returned := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, noAlert, 50*time.Millisecond)
+	waitForReturn(t, returned)
+}
+
+func TestStopRacingFinishLeavesNoGoroutines(t *testing.T) {
+	o, _ := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, noAlert, testGracePeriod)
+	o.listTimers()
+	baseline := runtime.NumGoroutine()
+	if _, err := o.startTimer("keepalive", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	for range 20 {
+		snapshot, err := o.startTimer("", 5*time.Millisecond)
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(4 * time.Millisecond)
+		o.stopTimer(snapshot.ID) // may legitimately report "No timer" if the finish won
+	}
+	waitForGoroutineCount(t, baseline+1)
+}
+
+func TestMethodsReturnErrOrchestratorStoppedAfterRun(t *testing.T) {
+	o, returned := startOrchestrator(t, &fakeMenuBar{}, defaultSettingsLoader, noAlert, time.Millisecond)
+	waitForReturn(t, returned)
+	if _, err := o.startTimer("", time.Hour); !errors.Is(err, errOrchestratorStopped) {
+		t.Errorf("err = %v", err)
+	}
+}
