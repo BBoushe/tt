@@ -41,7 +41,11 @@ You need macOS 13 or later, [Go 1.27+](https://go.dev/dl/) and the Xcode Command
 go install github.com/BBoushe/tt@latest
 ```
 
-This puts `tt` in `$(go env GOPATH)/bin`. Make sure that folder is on your `PATH`.
+This puts `tt` in `$(go env GOPATH)/bin`, usually `~/go/bin`. If your shell says `command not found: tt`, that folder isn't on your `PATH` yet:
+
+```sh
+echo 'export PATH="$HOME/go/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
+```
 
 <details>
 <summary>Build from source</summary>
