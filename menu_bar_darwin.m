@@ -1,3 +1,7 @@
+#if !__has_feature(objc_arc)
+#error "ARC required"
+#endif
+
 #import <AppKit/AppKit.h>
 
 extern void ttMenuBarStopClicked(int timerID);
